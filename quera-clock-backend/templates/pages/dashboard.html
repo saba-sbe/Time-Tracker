@@ -1,0 +1,70 @@
+{% extends 'base/app.html' %}
+{% block title %}Dashboard | Quera Clock{% endblock %}
+{% block content %}
+
+<section class="page-heading">
+    <p class="eyebrow">Dashboard</p>
+    <h1>Foundation Preview</h1>
+    <p>
+        This read-only dashboard shows the foundation data before the API phase.
+        Preview only.
+    </p>
+</section>
+
+<section class="grid grid-2">
+    <article class="panel stat-card">
+        <span>Visible workspaces</span>
+        <strong>{{ workspaces|length }}</strong>
+    </article>
+
+    <article class="panel stat-card">
+        <span>Running timers</span>
+        <strong>{{ running_timer_count }}</strong>
+    </article>
+</section>
+
+<section class="panel dashboard-section">
+    <h2>Visible workspaces</h2>
+
+    <div class="dashboard-list">
+        {% for workspace in workspaces %}
+            <article class="dashboard-item">
+                <strong>{{ workspace.name }}</strong>
+                <span class="dashboard-item__meta">
+                    {{ workspace.member_count }} members
+                </span>
+            </article>
+        {% empty %}
+            <p class="empty-state">No workspaces yet.</p>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="panel dashboard-section">
+    <h2>Recent entries</h2>
+
+    <div class="dashboard-list">
+        {% for entry in recent_entries %}
+            <article class="dashboard-item">
+                <strong>{{ entry.description }}</strong>
+                <span class="dashboard-item__meta">
+                    {% if entry.project %}
+                        {{ entry.project.name }}
+                    {% else %}
+                        No project
+                    {% endif %}
+                    —
+                    {% if entry.workspace %}
+                        {{ entry.workspace.name }}
+                    {% else %}
+                        No workspace
+                    {% endif %}
+                </span>
+            </article>
+        {% empty %}
+            <p class="empty-state">No time entries yet.</p>
+        {% endfor %}
+    </div>
+</section>
+
+{% endblock %}
