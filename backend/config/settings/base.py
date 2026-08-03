@@ -2,7 +2,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
-SECRET_KEY = "quera-clock-local-development-secret-key-with-safe-length"
+SECRET_KEY = "time-tracker-local-development-secret-key-with-safe-length"
 DEBUG = False
 ALLOWED_HOSTS = []
 
@@ -100,8 +100,8 @@ LOGIN_REDIRECT_URL = "workspaces:dashboard"
 LOGOUT_REDIRECT_URL = "workspaces:landing"
 
 UNFOLD = {
-    "SITE_TITLE": "Quera Clock Admin",
-    "SITE_HEADER": "Quera Clock",
+    "SITE_TITLE": "Time Tracker Admin",
+    "SITE_HEADER": "Time Tracker",
     "SITE_SUBHEADER": "Workspace-first time tracking",
 }
 REST_FRAMEWORK = {

@@ -1,4 +1,4 @@
-const STORAGE_KEY = "quera-clock:rate-limit-lock"
+const STORAGE_KEY = "time-tracker:rate-limit-lock"
 
 export interface RateLimitLock {
   status: number

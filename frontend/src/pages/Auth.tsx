@@ -53,7 +53,7 @@ export default function Auth() {
         <div className="relative hidden h-full flex-col border-e border-slate-200 bg-slate-900 p-10 text-white dark:border-slate-800 dark:bg-slate-900/50 lg:flex">
           <div className="relative z-20 flex items-center gap-2 text-lg font-medium">
             <Command className="h-6 w-6" />
-            Quera Clock
+            Time Tracker
           </div>
           <div className="relative z-20 mt-auto">
             <blockquote className="space-y-2">

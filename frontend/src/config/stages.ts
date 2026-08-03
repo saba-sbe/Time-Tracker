@@ -19,7 +19,7 @@ export const STAGES = {
 
 export type StageName = keyof typeof STAGES
 
-const envStage = import.meta.env.VITE_QUERA_CLOCK_STAGE as StageName | undefined
+const envStage = import.meta.env.VITE_TIME_TRACKER_STAGE as StageName | undefined
 
 export const currentStage: StageName =
   envStage && STAGES[envStage] ? envStage : "1-auth"

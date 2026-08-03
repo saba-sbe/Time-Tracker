@@ -4,7 +4,7 @@ from django.core.cache import cache
 
 
 def user_cache_key(user_id, namespace, value="list"):
-    return f"quera-clock:user:{user_id}:{namespace}:{value}"
+    return f"time-tracker:user:{user_id}:{namespace}:{value}"
 
 
 def user_cache_version_key(user_id, namespace):

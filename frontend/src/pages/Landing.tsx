@@ -21,7 +21,7 @@ export default function Landing() {
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-3 text-lg font-bold">
             <Clock3 className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-            Quera Clock
+            Time Tracker
           </div>
           <div className="flex items-center gap-3">
             <button
@@ -42,7 +42,7 @@ export default function Landing() {
             <p className="mb-4 text-sm font-semibold uppercase tracking-[0.3em] text-blue-700 dark:text-blue-300">Time tracking for focused teams</p>
             <h1 className="text-5xl font-black tracking-tight md:text-7xl">Track time, organize work, and keep teams aligned.</h1>
             <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600 dark:text-slate-300">
-              Quera Clock is a simplified Clockify-style workspace where teams can create workspaces, manage clients and projects, track time, and follow activity from one clean interface.
+              Time Tracker is a simplified Clockify-style workspace where teams can create workspaces, manage clients and projects, track time, and follow activity from one clean interface.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg" className="bg-blue-500 hover:bg-blue-600">

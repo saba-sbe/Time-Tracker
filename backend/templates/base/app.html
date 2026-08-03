@@ -4,14 +4,14 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Quera Clock{% endblock %}</title>
+    <title>{% block title %}Time Tracker{% endblock %}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-LN+7fdVzj6u52u30Kp6M/trliBMCMKTyK833zpbD+pXdCLuTusPj697FH4R/5mcr" crossorigin="anonymous">
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
   </head>
   <body>
     <header class="site-header">
       <div class="container site-header__inner">
-        <a href="{% url 'workspaces:landing' %}" class="brand">Quera Clock</a>
+        <a href="{% url 'workspaces:landing' %}" class="brand">Time Tracker</a>
         <nav class="nav">
           <button id="theme-toggle" type="button" class="theme-toggle" aria-label="Toggle theme">
             <span class="theme-toggle__sun">Light</span>
@@ -51,7 +51,7 @@
     </main>
     <script>
       (function () {
-        var STORAGE_KEY = "quera-clock-theme";
+        var STORAGE_KEY = "time-tracker-theme";
         var body = document.body;
         var button = document.getElementById("theme-toggle");
         var systemPrefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;

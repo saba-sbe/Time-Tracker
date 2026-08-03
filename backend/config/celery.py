@@ -24,6 +24,6 @@ except Exception:
 
     Celery = _FallbackCelery
 
-app = Celery("quera_clock")
+app = Celery("time_tracker")
 app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()

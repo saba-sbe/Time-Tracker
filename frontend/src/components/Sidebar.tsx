@@ -121,7 +121,7 @@ export const Sidebar = ({ mobileOpen = false, onMobileClose }: SidebarProps) => 
     <>
       <aside className={`hidden h-screen shrink-0 flex-col border-e border-slate-200 bg-white transition-all duration-300 md:sticky md:top-0 md:flex dark:border-slate-800 dark:bg-slate-950 ${isCollapsed ? "w-20" : "w-64"}`}>
         <div className={`flex h-[73px] shrink-0 items-center border-b border-slate-200 dark:border-slate-800 ${isCollapsed ? "justify-center px-0" : "justify-between px-6"}`}>
-          {!isCollapsed && <h2 className="truncate text-xl font-bold text-slate-800 dark:text-white">Quera Clock</h2>}
+          {!isCollapsed && <h2 className="truncate text-xl font-bold text-slate-800 dark:text-white">Time Tracker</h2>}
           <button onClick={() => setIsCollapsed(!isCollapsed)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" title={isCollapsed ? "Expand" : "Collapse"}>
             <ToggleIcon size={20} />
           </button>
@@ -135,7 +135,7 @@ export const Sidebar = ({ mobileOpen = false, onMobileClose }: SidebarProps) => 
         <aside className={`absolute inset-y-0 left-0 flex w-[19.5rem] max-w-[88vw] flex-col overflow-hidden border-e border-slate-200 bg-white shadow-2xl transition-transform dark:border-slate-800 dark:bg-slate-950 ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}>
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-5 dark:border-slate-800">
-              <h2 className="truncate text-lg font-bold text-slate-800 dark:text-white">Quera Clock</h2>
+              <h2 className="truncate text-lg font-bold text-slate-800 dark:text-white">Time Tracker</h2>
               <button type="button" onClick={onMobileClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800" title="Close">
                 <X size={20} />
               </button>

@@ -6,7 +6,7 @@ class CeleryConfigChecks(SimpleTestCase):
     def test_celery_app_imports(self):
         from config.celery import app
 
-        self.assertEqual(app.main, "quera_clock")
+        self.assertEqual(app.main, "time_tracker")
 
     def test_config_exports_celery_app(self):
         from config import celery_app

@@ -43,7 +43,7 @@ export function Footer() {
         <div className="grid gap-5 text-sm text-slate-600 md:grid-cols-3 md:items-end dark:text-slate-300">
           <div className="text-center md:text-left">
             <p className="opacity-80">Built for focused teams</p>
-            <p className="mt-1 font-semibold tracking-[0.18em] text-slate-900 dark:text-white">QUERA CLOCK</p>
+            <p className="mt-1 font-semibold tracking-[0.18em] text-slate-900 dark:text-white">TIME TRACKER</p>
           </div>
           <div className="flex justify-center">
             <img
@@ -54,7 +54,7 @@ export function Footer() {
             />
           </div>
           <div className="text-center md:text-right">
-            <p>© {currentYear} Quera Clock — All rights reserved</p>
+            <p>© {currentYear} Time Tracker — All rights reserved</p>
             <p className="mt-1 opacity-80">Time tracking for modern workspaces</p>
           </div>
         </div>

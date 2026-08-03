@@ -109,7 +109,7 @@ export function Navbar({ onOpenSidebar }: NavbarProps) {
           >
             <span className="relative z-20 flex items-center gap-2 text-lg font-bold tracking-tight text-slate-900 md:text-xl dark:text-slate-50">
               <Command className="h-6 w-6 md:h-7 md:w-7" />
-              Quera Clock
+              Time Tracker
             </span>
           </div>
         </div>

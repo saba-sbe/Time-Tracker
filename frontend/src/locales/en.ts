@@ -1,5 +1,5 @@
 export const en = {
-  title: "Quera Clock",
+  title: "Time Tracker",
   logout: "Logout",
   logoutToast: "Successfully logged out!",
   confirmLogoutTitle: "Confirm Logout",
@@ -26,7 +26,7 @@ export const en = {
   },
 
   login: {
-    welcome: (title: string = "Quera Clock") => `Welcome to ${title}`,
+    welcome: (title: string = "Time Tracker") => `Welcome to ${title}`,
     loginTitle: "Sign in to your account",
     loginDescription: "Enter your mobile number and we will send a one-time code.",
     loginCta: "Login",
@@ -129,7 +129,7 @@ export const en = {
     sections: {
       acceptance: {
         title: "1. Acceptance of Terms",
-        content: "By accessing and using Quera Clock, you agree to be bound by these Terms of Service and all applicable laws and regulations. If you do not agree with any of these terms, you are prohibited from using or accessing this site."
+        content: "By accessing and using Time Tracker, you agree to be bound by these Terms of Service and all applicable laws and regulations. If you do not agree with any of these terms, you are prohibited from using or accessing this site."
       },
       license: {
         title: "2. User License and Responsibilities",
@@ -151,7 +151,7 @@ export const en = {
       },
       liability: {
         title: "4. Limitation of Liability",
-        content: "In no event shall Quera Clock or its suppliers be liable for any damages (including, without limitation, damages for loss of data or profit, or due to business interruption) arising out of the use or inability to use the materials on the platform."
+        content: "In no event shall Time Tracker or its suppliers be liable for any damages (including, without limitation, damages for loss of data or profit, or due to business interruption) arising out of the use or inability to use the materials on the platform."
       },
       modifications: {
         title: "5. Modifications",
@@ -374,7 +374,7 @@ export const en = {
     },
     hero: {
       titleTop: "Turn every working hour into a reliable operating signal.",
-      titleAccent: "Quera Clock makes time visible, accountable, and billable.",
+      titleAccent: "Time Tracker makes time visible, accountable, and billable.",
       description:
         "A focused workspace for modern teams that need fast time capture, trustworthy project tracking, and clear operational context.",
     },
@@ -413,7 +413,7 @@ export const en = {
       panelTitle: "One surface for tracking and operational clarity",
       runningCard: "Active entry",
       currentTask: "Enterprise landing page rollout",
-      currentTaskMeta: "Project: Quera Clock Marketing · Tags: Design, Review, Delivery",
+      currentTaskMeta: "Project: Time Tracker Marketing · Tags: Design, Review, Delivery",
       billableLabel: "Billable work",
       activityCard: "Daily activity trend",
       opsCard: "Operational health",
@@ -430,7 +430,7 @@ export const en = {
     workflowTag: "Operational workflow",
     workflowTitle: "A tighter loop from raw effort to usable management data.",
     workflowDescription:
-      "Quera Clock is designed to keep the path short: capture accurately, structure context once, and reuse the result from timesheets to workspace-level decisions.",
+      "Time Tracker is designed to keep the path short: capture accurately, structure context once, and reuse the result from timesheets to workspace-level decisions.",
     workflow: {
       capture: "Capture time at the source with project, tags, and billing context attached immediately.",
       structure: "Keep every workspace action and membership change visible and reviewable.",
