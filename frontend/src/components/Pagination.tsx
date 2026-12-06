@@ -33,8 +33,6 @@ export const Pagination: React.FC<PaginationProps> = ({
 
   const totalPages = Math.ceil(totalCount / limit) || 1;
 
-  if (totalCount === 0) return null;
-
   const startItem = ((currentPage - 1) * limit) + 1;
   const endItem = Math.min(currentPage * limit, totalCount);
   const pageItems = useMemo(() => {
@@ -61,6 +59,8 @@ export const Pagination: React.FC<PaginationProps> = ({
     pages.push(totalPages);
     return pages;
   }, [currentPage, totalPages]);
+
+  if (totalCount === 0) return null;
 
   return (
     <div className="sticky bottom-0 left-0 right-0 z-10 mt-auto -mx-4 border-t border-slate-200/80 bg-white/95 px-4 py-3 shadow-[0_-10px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/95 dark:shadow-[0_-10px_30px_rgba(0,0,0,0.24)] md:-mx-6 md:px-6">

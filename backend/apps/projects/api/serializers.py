@@ -3,15 +3,7 @@ from rest_framework import serializers
 from apps.clients.models import Client
 from apps.projects.models import Project
 from apps.workspaces.models import Workspace
-
-
-class AbsoluteImageField(serializers.ImageField):
-    def to_representation(self, value):
-        if not value:
-            return None
-        url = value.url
-        request = self.context.get("request")
-        return request.build_absolute_uri(url) if request else url
+from core.serializers import AbsoluteImageField
 
 
 class ProjectSerializer(serializers.ModelSerializer):
@@ -84,6 +76,9 @@ class ProjectSerializer(serializers.ModelSerializer):
 
         if workspace and request and not Workspace.objects.visible_to(request.user).filter(pk=workspace.pk).exists():
             raise serializers.ValidationError({"workspace": "You do not have access to this workspace."})
+
+        if self.instance and workspace and workspace != self.instance.workspace:
+            raise serializers.ValidationError({"workspace": "The workspace cannot be changed."})
 
         if workspace and name:
             queryset = Project.objects.filter(workspace=workspace, name__iexact=name.strip())

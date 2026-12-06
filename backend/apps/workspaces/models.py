@@ -9,10 +9,11 @@ class WorkspaceQuerySet(SoftDeleteQuerySet):
     def visible_to(self, user):
         if not user.is_authenticated:
             return self.none()
-        return self.filter(memberships__user=user ,
-                           memberships__is_deleted=False ,
-                           memberships__is_active=True,
-                           ).distinct()
+        return self.filter(
+            memberships__user=user,
+            memberships__is_deleted=False,
+            memberships__is_active=True,
+        ).distinct()
 
 
 
@@ -41,11 +42,10 @@ class Workspace(TimestampedModel):
 
 class WorkspaceMembershipQuerySet(SoftDeleteQuerySet):
     def enabled(self):
-        return self.filter(is_deleted=False ,
-                           is_active=True).distinct()
+        return self.filter(is_deleted=False, is_active=True)
 
     def for_user(self, user):
-        return self.enabled().filter(user=user).distinct()
+        return self.enabled().filter(user=user)
 
 
 
@@ -84,6 +84,7 @@ class WorkspaceMembership(TimestampedModel):
                 name="unique_workspace_membership",
             )
         ]
+        indexes = [models.Index(fields=("user", "is_active"), name="membership_user_active_idx")]
 
     def __str__(self):
         return f"{self.user} @ {self.workspace}"

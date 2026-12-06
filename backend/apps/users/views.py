@@ -10,7 +10,7 @@ from .forms import RegisterForm, ProfileForm
 class RegisterView(CreateView):
     form_class = RegisterForm
     template_name = "users/register.html"
-    success_url = reverse_lazy("users:profile")
+    success_url = reverse_lazy("accounts:profile")
 
     def form_valid(self, form):
         response = super().form_valid(form)
@@ -21,7 +21,7 @@ class RegisterView(CreateView):
 class ProfileUpdateView(LoginRequiredMixin, UpdateView):
     form_class = ProfileForm
     template_name = "users/profile.html"
-    success_url = reverse_lazy("users:profile")
+    success_url = reverse_lazy("accounts:profile")
 
     def get_object(self):
         return self.request.user

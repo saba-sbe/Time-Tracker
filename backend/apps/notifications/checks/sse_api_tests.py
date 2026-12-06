@@ -1,3 +1,6 @@
+import json
+from unittest.mock import patch
+
 from django.core.cache import cache
 from django.http import StreamingHttpResponse
 from django.test import override_settings
@@ -36,11 +39,49 @@ class SSEAPIChecks(APITestCase):
         self.assertIsInstance(response, StreamingHttpResponse)
         self.assertIn("text/event-stream", response["Content-Type"])
 
-    def test_stream_sends_notification_event(self):
-        Notification.objects.create(user=self.user, title="Live")
+    def open_stream(self):
         self.client.force_authenticate(self.user)
         token = self.client.post("/api/notifications/stream-token/").data["token"]
         response = self.client.get(f"/api/notifications/stream/?token={token}", HTTP_ACCEPT="text/event-stream")
-        chunk = next(response.streaming_content).decode("utf-8")
-        self.assertIn("event: notification", chunk)
-        self.assertIn("Live", chunk)
+        return response.streaming_content
+
+    def read_event(self, stream):
+        """Read one SSE chunk and return (event name, parsed data)."""
+        chunk = next(stream).decode("utf-8")
+        name = chunk.split("\n")[0].removeprefix("event: ")
+        data = json.loads(chunk.split("data: ", 1)[1])
+        return name, data
+
+    def test_stream_starts_with_connected_event_and_recent_notifications(self):
+        Notification.objects.create(user=self.user, title="Old one")
+        stream = self.open_stream()
+
+        name, data = self.read_event(stream)
+
+        self.assertEqual(name, "connected")
+        self.assertEqual(data["unread_count"], 1)
+        self.assertEqual(data["notifications"][0]["title"], "Old one")
+
+    def test_stream_sends_notifications_created_after_connecting(self):
+        stream = self.open_stream()
+        self.read_event(stream) 
+
+        Notification.objects.create(user=self.user, title="Live")
+        with patch("apps.notifications.api.views.POLL_SECONDS", 0):
+            name, data = self.read_event(stream)
+
+        self.assertEqual(name, "notification")
+        self.assertEqual(data["notification"]["title"], "Live")
+        self.assertEqual(data["unread_count"], 1)
+
+    def test_stream_does_not_send_other_users_notifications(self):
+        other = User.objects.create_user(mobile="09128880001", password="StrongPass123")
+        stream = self.open_stream()
+        self.read_event(stream)
+
+        Notification.objects.create(user=other, title="Not yours")
+        with patch("apps.notifications.api.views.POLL_SECONDS", 0):
+            chunk = next(stream).decode("utf-8")
+
+        self.assertTrue(chunk.startswith(":"))
+        self.assertNotIn("Not yours", chunk)

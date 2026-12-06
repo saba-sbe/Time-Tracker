@@ -7,11 +7,8 @@ from core.models.base import SoftDeleteQuerySet, SoftDeleteManager
 
 
 class ClientQuerySet(SoftDeleteQuerySet):
-    def visible_to(self ,user):
-        return self.filter(workspace__memberships__user=user,
-                           workspace__memberships__is_deleted=False,
-                           workspace__memberships__is_active=True,
-                           ).distinct()
+    def visible_to(self, user):
+        return self.filter(workspace__in=Workspace.objects.visible_to(user).values("pk"))
 
 class Client(TimestampedModel):
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name='clients')

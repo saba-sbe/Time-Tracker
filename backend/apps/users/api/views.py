@@ -4,12 +4,20 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from apps.users.api.serializers import LoginSerializer, PasswordChangeSerializer, RegisterSerializer, UserSerializer
+from apps.users.api.serializers import (
+    LoginSerializer,
+    PasswordChangeSerializer,
+    ProfilePictureSerializer,
+    RegisterSerializer,
+    UserSearchSerializer,
+    UserSerializer,
+)
+from apps.users.api.throttles import AuthRateThrottle, UserSearchRateThrottle
 from apps.users.models import User
-from apps.users.api.throttles import AuthRateThrottle
 
 
 class RegisterAPIView(generics.CreateAPIView):
@@ -46,7 +54,10 @@ class LogoutAPIView(APIView):
     def post(self, request):
         refresh = request.data.get("refresh")
         if refresh:
-            RefreshToken(refresh).blacklist()
+            try:
+                RefreshToken(refresh).blacklist()
+            except TokenError:
+                pass
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -62,9 +73,11 @@ class ProfilePictureAPIView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
-        profile_picture = request.FILES.get("profile_picture")
-        if not profile_picture:
-            return Response({"profile_picture": "This file is required."}, status=status.HTTP_400_BAD_REQUEST)
+        serializer = ProfilePictureSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile_picture = serializer.validated_data["profile_picture"]
+        if request.user.profile_picture:
+            request.user.profile_picture.delete(save=False)
         request.user.profile_picture = profile_picture
         request.user.save(update_fields=["profile_picture"])
         return Response(UserSerializer(request.user, context={"request": request}).data)
@@ -87,15 +100,19 @@ class PasswordChangeAPIView(APIView):
         request.user.save(update_fields=["password"])
         return Response({"detail": "Password changed."})
 
+    def post(self, request):
+        return self.patch(request)
+
 
 class UserSearchAPIView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [UserSearchRateThrottle]
 
     def get(self, request):
         mobile = (request.query_params.get("mobile") or "").strip()
         if not mobile:
             return Response({"mobile": "This query parameter is required."}, status=status.HTTP_400_BAD_REQUEST)
-        user = User.objects.filter(mobile=mobile).first()
+        user = User.objects.filter(mobile=mobile, is_active=True).first()
         if not user:
             raise NotFound("User not found.")
-        return Response(UserSerializer(user, context={"request": request}).data)
+        return Response(UserSearchSerializer(user, context={"request": request}).data)

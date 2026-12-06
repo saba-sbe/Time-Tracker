@@ -12,37 +12,50 @@ from rest_framework.response import Response
 from apps.time_entries.api.serializers import TimeEntrySerializer
 from apps.time_entries.models import TimeEntry
 from core.cache import (
+    TIMESHEET_CACHE_NAMESPACE,
     bump_user_cache_version,
     get_cached_response,
     request_cache_key,
     set_cached_response,
 )
+from core.query_params import int_list_param, int_param
+
+DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 100
+
+
+def parse_datetime_param(value, field):
+    """Parse an ISO datetime, raising a 400 (not a 500) for malformed input."""
+    parsed = parse_datetime(value)
+    if parsed is None:
+        raise ValidationError({field: "Enter a valid ISO 8601 datetime."})
+    if timezone.is_naive(parsed):
+        parsed = timezone.make_aware(parsed)
+    return parsed
 
 
 class TimeEntryViewSet(viewsets.ModelViewSet):
     serializer_class = TimeEntrySerializer
     permission_classes = [IsAuthenticated]
-    cache_namespace = "timesheet"
+    cache_namespace = TIMESHEET_CACHE_NAMESPACE
 
     def get_queryset(self):
+        params = self.request.query_params
         queryset = TimeEntry.objects.visible_to(self.request.user).select_related(
             "workspace",
             "project",
             "project__client",
             "user",
         ).prefetch_related("tags")
-        workspace = self.request.query_params.get("workspace")
-        project = self.request.query_params.get("project") or self.request.query_params.get("project_id")
-        client = self.request.query_params.get("client") or self.request.query_params.get("client_id")
-        search = self.request.query_params.get("search")
-        status_filter = self.request.query_params.get("status")
-        started_after = self.request.query_params.get("started_after")
-        started_before = self.request.query_params.get("started_before")
-        tag_ids = []
-        for key in ("tags", "tag", "tag_id"):
-            for raw_value in self.request.query_params.getlist(key):
-                tag_ids.extend(value.strip() for value in str(raw_value).split(",") if value.strip())
-        ordering = self.request.query_params.get("ordering", "-start_time")
+        workspace = int_param(params, "workspace")
+        project = int_param(params, "project") or int_param(params, "project_id")
+        client = int_param(params, "client") or int_param(params, "client_id")
+        search = params.get("search")
+        status_filter = params.get("status")
+        started_after = params.get("started_after")
+        started_before = params.get("started_before")
+        tag_ids = int_list_param(params, "tags", "tag", "tag_id")
+        ordering = params.get("ordering", "-start_time")
         if workspace:
             queryset = queryset.filter(workspace_id=workspace)
         if project:
@@ -60,13 +73,9 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
         elif status_filter == "ended":
             queryset = queryset.filter(end_time__isnull=False)
         if started_after:
-            dt = parse_datetime(started_after)
-            if dt:
-                queryset = queryset.filter(start_time__gte=dt)
+            queryset = queryset.filter(start_time__gte=parse_datetime_param(started_after, "started_after"))
         if started_before:
-            dt = parse_datetime(started_before)
-            if dt:
-                queryset = queryset.filter(start_time__lte=dt)
+            queryset = queryset.filter(start_time__lte=parse_datetime_param(started_before, "started_before"))
         if tag_ids:
             queryset = queryset.filter(tags__id__in=tag_ids)
         if ordering in {"start_time", "-start_time", "created_at", "-created_at"}:
@@ -88,11 +97,13 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["post"])
     def start(self, request):
-        serializer = self.get_serializer(data={**request.data, "start_time": request.data.get("start_time") or timezone.now()})
+        data = request.data.copy()
+        if not data.get("start_time"):
+            data["start_time"] = timezone.now().isoformat()
+        serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)
-        entry = serializer.save()
-        bump_user_cache_version(entry.user_id, self.cache_namespace)
-        return Response(self.get_serializer(entry).data, status=status.HTTP_201_CREATED)
+        self.perform_create(serializer)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=["get"])
     def running(self, request):
@@ -104,11 +115,13 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def stop(self, request, pk=None):
         entry = self.get_object()
-        end_time = request.data.get("end_time")
-        parsed_end = parse_datetime(end_time) if end_time else timezone.now()
-        if parsed_end <= entry.start_time:
+        if entry.end_time is not None:
+            raise ValidationError({"end_time": "This time entry is already stopped."})
+        raw_end = request.data.get("end_time")
+        end_time = parse_datetime_param(raw_end, "end_time") if raw_end else timezone.now()
+        if end_time <= entry.start_time:
             raise ValidationError({"end_time": "End time must be greater than start time."})
-        entry.stop(parsed_end)
+        entry.stop(end_time)
         bump_user_cache_version(entry.user_id, self.cache_namespace)
         return Response(self.get_serializer(entry).data)
 
@@ -117,27 +130,38 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"])
     def grouped(self, request):
+        """Entries grouped by day, paged with ``limit`` and ``offset``."""
+        # The running timer is not cached: the frontend starts its live clock from server_now_ms.
+        use_cache = request.query_params.get("status") != "running"
         cache_key = request_cache_key(request.user.id, self.cache_namespace, request.query_params)
-        cached_payload = get_cached_response(cache_key)
-        if cached_payload is not None:
-            return Response(cached_payload)
+        if use_cache:
+            cached_payload = get_cached_response(cache_key)
+            if cached_payload is not None:
+                return Response(cached_payload)
+
+        limit = min(max(int_param(request.query_params, "limit") or DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE)
+        offset = int_param(request.query_params, "offset") or 0
+        queryset = self.get_queryset()
+        total = queryset.count()
+        page = list(queryset[offset:offset + limit])
+        next_offset = offset + limit if offset + limit < total else None
 
         groups = defaultdict(lambda: {"total_ms": 0, "entries": []})
-        for entry in self.get_queryset():
-            key = entry.start_time.date().isoformat()
-            data = self.get_serializer(entry).data
-            groups[key]["entries"].append(data)
+        for entry in page:
+            key = timezone.localtime(entry.start_time).date().isoformat()
+            groups[key]["entries"].append(self.get_serializer(entry).data)
             groups[key]["total_ms"] += (entry.duration_seconds or 0) * 1000
 
+        now = timezone.now()
         payload = {
-            "items_per_page": 10,
-            "current_page_items_count": sum(len(value["entries"]) for value in groups.values()),
-            "total_items": sum(len(value["entries"]) for value in groups.values()),
-            "offset": 0,
-            "next_offset": None,
-            "has_more": False,
-            "server_now_ms": int(timezone.now().timestamp() * 1000),
-            "server_now": timezone.now().isoformat(),
+            "items_per_page": limit,
+            "current_page_items_count": len(page),
+            "total_items": total,
+            "offset": offset,
+            "next_offset": next_offset,
+            "has_more": next_offset is not None,
+            "server_now_ms": int(now.timestamp() * 1000),
+            "server_now": now.isoformat(),
             "groups": [
                 {
                     "key": key,
@@ -154,4 +178,6 @@ class TimeEntryViewSet(viewsets.ModelViewSet):
                 for key, value in groups.items()
             ],
         }
-        return Response(set_cached_response(cache_key, payload))
+        if use_cache:
+            set_cached_response(cache_key, payload)
+        return Response(payload)

@@ -10,11 +10,7 @@ from core.models.base import SoftDeleteQuerySet, SoftDeleteManager
 
 class ProjectQuerySet(SoftDeleteQuerySet):
     def visible_to(self, user):
-        return self.filter(
-            workspace__memberships__user=user,
-            workspace__memberships__is_active=True,
-            workspace__memberships__is_deleted=False,
-        ).distinct()
+        return self.filter(workspace__in=Workspace.objects.visible_to(user).values("pk"))
 
     def not_archived(self):
         return self.filter(is_archived=False)

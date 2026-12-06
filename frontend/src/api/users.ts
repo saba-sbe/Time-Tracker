@@ -30,8 +30,11 @@ export const registerWithPassword = async (data: {
   return response.json()
 }
 
-export const logoutUser = async (_refreshToken?: string | null) => {
-  const response = await authFetch("/api/users/logout/", { method: "POST" })
+export const logoutUser = async (refreshToken?: string | null) => {
+  const response = await authFetch("/api/users/logout/", {
+    method: "POST",
+    body: JSON.stringify({ refresh: refreshToken ?? "" }),
+  })
   if (!response.ok && response.status !== 401) throw await buildApiError(response)
   return {}
 }

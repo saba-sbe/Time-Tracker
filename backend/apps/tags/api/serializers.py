@@ -7,7 +7,8 @@ from apps.workspaces.models import Workspace
 class TagSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tag
-        fields = "__all__"
+        fields = ("id", "workspace", "name", "color", "created_at", "updated_at")
+        read_only_fields = ("id", "created_at", "updated_at")
         validators = []
 
     def to_internal_value(self, data):
@@ -23,6 +24,8 @@ class TagSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         if workspace and request and not Workspace.objects.visible_to(request.user).filter(pk=workspace.pk).exists():
             raise serializers.ValidationError({"workspace": "You do not have access to this workspace."})
+        if self.instance and workspace and workspace != self.instance.workspace:
+            raise serializers.ValidationError({"workspace": "The workspace cannot be changed."})
         if workspace and name:
             queryset = Tag.objects.filter(workspace=workspace, name__iexact=name.strip())
             if self.instance:

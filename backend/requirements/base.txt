@@ -7,4 +7,8 @@ djangorestframework>=3.16,<3.17
 djangorestframework-simplejwt>=5.5,<5.6
 django-cors-headers>=4.7,<4.8
 celery>=5.4,<5.5
-redis>=5.0,<6.0
+redis>=6.1,<7.0
+psycopg[binary]>=3.2,<4.0
+gunicorn>=23.0,<24.0
+whitenoise>=6.9,<7.0
+tzdata

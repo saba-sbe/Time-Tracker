@@ -18,7 +18,11 @@ class TimeEntryQuerySet(SoftDeleteQuerySet):
         return self.filter(end_time__isnull=True)
 
     def visible_to(self, user):
-        return self.filter(user=user)
+        """Entries the user owns, in workspaces they still belong to."""
+        return self.filter(
+            user=user,
+            workspace__in=Workspace.objects.visible_to(user).values("pk"),
+        )
 
 class TimeEntry(TimestampedModel):
     workspace = models.ForeignKey(Workspace,on_delete=models.CASCADE,related_name="time_entries")
@@ -34,6 +38,9 @@ class TimeEntry(TimestampedModel):
     class Meta:
         verbose_name_plural = "time entries"
         ordering = ['-start_time',"-created_at"]
+        indexes = [
+            models.Index(fields=("user", "workspace", "-start_time"), name="entry_user_ws_start_idx"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["workspace","user"],

@@ -1,233 +1,148 @@
 # Time Tracker
 
-A workspace-first, multi-tenant time-tracking platform built on **Django 5.2** and
-**Django REST Framework**. Teams organize work inside workspaces, manage clients
-and projects, tag time entries, and review a timesheet grouped by day with running
-totals. The backend is a JWT-protected REST API backed by **Celery + Redis** for
-async notifications and **Server-Sent Events** for realtime streaming, with a
-per-user versioned caching layer. The frontend is a React 19 + TypeScript SPA
-that consumes the API.
+**English** | [فارسی](README.fa.md)
 
----
+A workspace-based time tracking app. People create workspaces with their team, organize work into clients, projects and tags, track time with a timer or manual entries, and review it in a daily and weekly timesheet.
 
-## Project Overview
+> **My part:** the whole backend (REST API, database design, permissions, background jobs, tests, Docker setup).
+> **Not my part:** the frontend. It is the open Qlockify React client, which I connected to my API. See [Credits](#credits).
 
-Time Tracker solves the problem of tracking time **across multiple teams and
-projects** under a single multi-tenant model. A user authenticates with a
-mobile-number account, joins or owns workspaces, and within each workspace can
-create clients and projects, define tags, start/stop time entries (with a single
-running entry enforced per user per workspace), review a grouped timesheet, and
-receive realtime notifications for membership and lifecycle events over SSE.
+![Timesheet](docs/screenshots/08-timesheet.png)
 
-This project demonstrates **end-to-end backend engineering**: a custom user
-model, role-based authorization, soft-delete data modeling, unique constraints
-for business invariants, async task processing, cache invalidation strategies,
-a custom realtime transport, and a layered test suite — all wired into a clean
-Django app structure.
+## How it works
 
----
+A walkthrough of the app. The captions explain what the backend does behind each screen.
 
-## Key Backend Highlights
+### 1. Sign in
 
-> Backend engineering skills demonstrated in this repository. Each item maps to
-> real code in `backend/`.
+![Landing page](docs/screenshots/01-landing.png)
 
-| Area | What's implemented |
-|------|--------------------|
-| **Django architecture** | Split settings (`base` / `development` / `test`), app-per-domain layout under `apps/`, shared `core/` package for reusable model bases, pagination, cache helpers and admin mixins. |
-| **DRF REST API** | `ModelViewSet`-based resources for workspaces, memberships, clients, projects, tags, time entries and notifications, each with filtering, search, ordering and custom actions. |
-| **Custom user model** | `apps.users.User` extends `AbstractBaseUser` + `PermissionsMixin` with **mobile number as `USERNAME_FIELD`** and a custom `UserManager`. |
-| **JWT authentication** | `djangorestframework-simplejwt` with **rotating refresh tokens** + **blacklist on logout** (`ROTATE_REFRESH_TOKENS=True`, `BLACKLIST_AFTER_ROTATION=True`). |
-| **Throttling** | Global anon `60/min` and user `240/min`, plus an `auth` scope at `10/min` on register/login via a custom `AuthRateThrottle`. |
-| **Database modeling** | Soft-delete `TimestampedModel` base (`is_deleted` + `deleted_at`), custom `SoftDeleteManager` / `SoftDeleteQuerySet`, conditional `UniqueConstraint`s to enforce business invariants. |
-| **Permissions & roles** | Workspace roles `owner / admin / member` with a `ROLE_RANK` helper and `has_workspace_role(user, workspace, minimum_role)` for object-level authorization. |
-| **Multi-tenant design** | Every domain model is workspace-scoped; querysets expose `.visible_to(user)` which filters through active, non-deleted memberships. |
-| **Time tracking logic** | `TimeEntry` auto-computes `duration` on save, a single running entry is enforced by a partial `UniqueConstraint`, and `stop()` + `full_clean()` guard invariant consistency. |
-| **Background jobs** | Celery 5.4 + Redis: `create_notification_task` and `cleanup_read_notifications`, with a graceful fallback when Celery is unavailable. |
-| **Scheduled tasks** | Celery Beat schedule runs `cleanup_read_notifications` hourly (`CELERY_BEAT_SCHEDULE`). |
-| **Redis usage** | Celery broker + result backend (`redis://localhost:6379/0` and `/1`); also used implicitly for the SSE token cache. |
-| **Notifications** | A `Notification` model + `create_notification` service used across workspaces, clients, projects and tags to inform active members of lifecycle events. |
-| **Realtime (SSE)** | `StreamingHttpResponse` notification stream at `/api/notifications/stream/` gated by a short-lived (5 min) random token, emitting `event: notification` and `event: ping`. |
-| **Caching strategy** | Per-user **versioned cache keys** (`core.cache`) keyed by namespace + sorted query params; `bump_user_cache_version` invalidates the timesheet on every write/stop/start/destroy. |
-| **Testing** | Django test runner + pytest discovery (`pyproject.toml`), per-app `checks/` test modules covering auth, throttling, workspaces, time tracking, timesheet filters, notifications, SSE, Celery beat and cache. |
+The landing page of the frontend.
 
----
+![Sign in](docs/screenshots/02-login.png)
+
+Users register and sign in with a mobile number and a password. The API returns a short-lived access token and a refresh token (JWT). Refresh tokens are blacklisted on logout, and the login endpoint is rate limited.
+
+### 2. Create a workspace and invite people
+
+![Create workspace](docs/screenshots/03-workspace-create.png)
+
+Everything in the app lives inside a workspace. When creating one, you give it a name, a description and a thumbnail, and you find other users by their mobile number. The user search is rate limited and returns only a few public fields of active users.
+
+![Workspace roles](docs/screenshots/04-workspace-roles.png)
+
+Each member gets a role: **Owner**, **Admin** or **Member**. The API checks the role on every request. Only an owner can assign the owner role.
+
+### 3. Set up clients, tags and projects
+
+![Clients](docs/screenshots/05-clients.png)
+
+**Clients** have a name, notes and an optional image. The list supports search, sorting and pagination. Creating clients and projects is limited to admins and owners.
+
+![Tags](docs/screenshots/06-tags.png)
+
+**Tags** have a color and are used to label time entries. Any member can create tags.
+
+![Projects](docs/screenshots/07-projects.png)
+
+**Projects** belong to a client. You can filter them by client and archive the ones that are finished (archived projects are hidden unless you switch the toggle).
+
+Every time a client, tag or project is created, the API creates a notification for the workspace members through a Celery task (see step 5).
+
+### 4. Track time
+
+![Timesheet](docs/screenshots/08-timesheet.png)
+
+Start a timer from the top bar (description, project, tags), or add an entry by hand. The timesheet below it can be searched and filtered by date, client, project and tags. The API groups entries by day and returns the total time per day and for the week.
+
+![Timer stopped](docs/screenshots/09-timer-stopped.png)
+
+Stopping the timer saves the entry. A user can have only one running timer at a time. This is enforced by a database constraint, so it also holds when two requests arrive together.
+
+### 5. Notifications and the admin panel
+
+![Admin: notifications](docs/screenshots/11-admin-notifications.png)
+
+Events such as "New client added", "New tag added" and "New project added" are stored as notifications, with a read or unread state for every user. The frontend receives new ones live over Server-Sent Events (SSE). This screenshot is the Django admin, which shows the data the API created.
+
+![Admin: time entries](docs/screenshots/10-admin-time-entries.png)
+
+The time entries from the timesheet are stored in PostgreSQL with their workspace, user, project, start time and end time. The admin panel is useful for checking the data and for support work.
 
 ## Features
 
-### Backend Features
+- **Auth:** register, login, token refresh and logout (JWT). Tokens are blacklisted on logout. Login and user search are rate limited.
+- **Workspaces and roles:** every workspace has an owner, admins and members. Permissions are checked on each endpoint.
+- **Clients, projects, tags:** scoped to a workspace, with search, sorting, pagination and soft delete. Projects can be archived.
+- **Time tracking:** start and stop a timer, or add entries manually.
+- **Timesheet:** entries grouped by day and week, with search and filters by date, client, project and tags.
+- **Notifications:** created by Celery tasks and delivered live with Server-Sent Events (SSE). A Celery beat job removes old read notifications every hour.
+- **Tests:** 178 automated tests (pytest). They pass on SQLite and on PostgreSQL.
 
-- **Custom user model** with mobile-number as the username field (`apps/users/models.py`).
-- **JWT auth**: rotating refresh tokens, blacklisted on logout, custom register/login/logout/me endpoints.
-- **Auth throttling** (`10/min` on auth endpoints) plus global anon `60/min` and user `240/min` throttling.
-- **Workspace + membership model** with `owner / admin / member` roles and a role-rank permission helper (`apps/workspaces/permissions.py`).
-- **Soft-delete** base model (`core/models/base.py`): `delete()` sets `is_deleted` + `deleted_at`; `hard_delete()` and `restore()` are supported; the default `objects` manager excludes deleted rows.
-- **Domain apps**: `users`, `workspaces`, `clients`, `projects`, `tags`, `time_entries`, `notifications`, `contact_notes`.
-- **Time tracking**: start/stop a running entry; a single running entry per user per workspace is enforced by a partial `UniqueConstraint`; `duration` is auto-computed on save.
-- **Timesheet grouping**: `TimeEntryViewSet.list` returns a grouped payload (entries grouped by day with `total_ms` per group and server-time hints).
-- **Notifications service + Celery tasks**: `create_notification_task` and a Beat-scheduled hourly cleanup of read notifications older than 30 days.
-- **Server-Sent Events** notification stream with a short-lived token (`/api/notifications/stream/`).
-- **API caching**: per-user versioned cache keys (`core/cache.py`) keyed by namespace + sorted query params; the cache version is bumped on every mutating operation so stale pages are invalidated.
-- **Unfold admin** styled as "Time Tracker Admin".
-- **CORS** configured for the Vite dev server (`localhost:5173`).
-- **Settings split** into `base` / `development` / `test`; the test profile enables `MD5PasswordHasher` and eager Celery for speed.
+## Architecture
 
-### Frontend Features
-
-- **React 19 + TypeScript + Vite 7** SPA with `react-router-dom` v7.
-- **Tailwind CSS v4** (via `@tailwindcss/vite`) with a light/dark theme provider.
-- **JWT session management** in `localStorage` with transparent access-token refresh and auto-redirect to `/auth` on failure.
-- **Rate-limit handling**: on `429` the client activates a lock and routes to a dedicated `/rate-limit` page.
-- **Typed API client** (`src/api/client.ts`) normalizing the backend's custom grouped payload into a standard list response.
-- **API modules** per resource: `users`, `workspaces`, `clients`, `tags`, `projects`, `timeEntries`, `notifications` (SSE), `cache`.
-- **Context providers**: `AppContext`, `WorkspaceContext`, `NotificationsContext` (SSE consumer), `ThemeProvider`.
-- **Feature pages**: Auth, Profile, Workspaces (list/create/detail/edit), Clients, Projects (create/edit), Tags, Timesheet, Notifications, RateLimit, Landing, Terms. Progressive stage gating via `VITE_TIME_TRACKER_STAGE`.
-- **Recharts** for charts, **react-multi-date-picker** for the Jalali date picker, **Sonner** for toasts, **Headless UI** primitives, **Lucide** icons.
-
----
-
-## Architecture Overview
-
-```text
- React SPA  ──HTTP/JWT──▶  REST API (DRF)  ──▶  Django (apps + core)  ──▶  PostgreSQL-capable DB
-       │                        │                      │
-       │                        │                      ├─▶  Redis  (Celery broker + result backend)
-       │                        │                      ├─▶  Celery worker (async notifications)
-       │                        │                      ├─▶  Celery Beat (hourly cleanup)
-       │                        └──── SSE (stream) ◀───┤
-       └──── EventSource ──────────────────────────────┘
+```mermaid
+flowchart LR
+  Browser --> Frontend["React app (nginx)"]
+  Frontend -->|REST + JWT| API["Django REST API"]
+  API --> DB[("PostgreSQL")]
+  API --> Redis[("Redis: cache + broker")]
+  Redis --> Worker["Celery worker + beat"]
+  Worker --> DB
+  API -.->|SSE| Browser
 ```
 
-### Folder structure
+Code layout:
 
-```text
-time-tracker/
-├── README.md                     # this file
-├── backend/                      # Django REST API + Celery
-│   ├── apps/                     # one app per domain
-│   │   ├── users/                # custom user (mobile login), auth API, throttles
-│   │   ├── workspaces/           # workspace + membership model, role permissions
-│   │   ├── clients/              # clients scoped to a workspace
-│   │   ├── projects/            # projects (optionally linked to a client)
-│   │   ├── tags/                 # workspace-scoped tags
-│   │   ├── time_entries/         # time entries, start/stop, grouped timesheet, cache
-│   │   ├── notifications/        # notification model, service, Celery tasks, SSE
-│   │   └── contact_notes/        # contact form messages
-│   ├── config/                   # project settings, Celery, root URLconf, ASGI/WSGI
-│   ├── core/                     # shared base model, cache, pagination, admin mixins
-│   ├── templates/                # server-rendered pages (landing, dashboard, etc.)
-│   ├── requirements/             # base.txt (requirements.txt includes it)
-│   ├── tests/                    # project-level structural tests
-│   ├── manage.py
-│   └── pyproject.toml            # pytest config (DJANGO_SETTINGS_MODULE=config.settings.test)
-└── frontend/                     # React 19 + TypeScript + Vite SPA
-    ├── src/
-    │   ├── api/                  # typed API client + resource modules
-    │   ├── components/           # Navbar, Sidebar, Modal, Pagination, UI primitives
-    │   ├── config/               # API base URL + stage gating
-    │   ├── context/              # App / Workspace / Notifications providers
-    │   ├── hooks/                # useTranslation, etc.
-    │   ├── lib/                  # session, rateLimit, cache, queryParams, permissions
-    │   ├── locales/              # en.ts
-    │   ├── pages/                # route-level screens
-    │   ├── types/                # shared TS types
-    │   ├── App.tsx               # router + layout
-    │   └── main.tsx              # entrypoint
-    ├── index.html
-    └── vite.config.ts
+```
+backend/
+  apps/      users, workspaces, clients, projects, tags, time_entries, notifications
+  config/    settings (development / base / test) and Celery setup
+  core/      shared helpers: pagination, cache keys, permissions
+frontend/    Qlockify React client (not my code)
+docker-compose.yml    db, redis, web, worker, beat, frontend
 ```
 
----
+## Design decisions
 
-## Tech Stack
+- **One running timer per user, enforced by the database.** A partial unique constraint (`end_time IS NULL`, not deleted) guarantees it even when two requests arrive at the same time. The API turns the database error into a clean `400` instead of a `500`.
+- **Indexes for the hot queries.** Composite indexes on time entries `(user, workspace, start_time)`, on notifications `(user, is_read)` and on active memberships.
+- **Cached timesheet, but never the running timer.** The grouped timesheet is cached in Redis with hashed keys. A running timer is excluded because the frontend starts its live clock from the server time in that response.
+- **SSE instead of WebSockets.** Notifications only flow from server to browser, so SSE is simpler. Browsers cannot send an `Authorization` header with `EventSource`, so the API issues a short-lived stream token first.
+- **Roles with clear rules.** Owner, admin and member. Only an owner can assign the owner role. Members can create tags but not clients or projects. An item cannot be moved to another workspace after it is created.
+- **Real validation on uploads.** Profile pictures go through `ImageField`, so a text file renamed to `.png` is rejected. Passwords go through Django's validators, including similarity to the user's own data.
+- **Rate limiting.** Separate throttles for authentication and for user search (to make user enumeration harder). The `Retry-After` header is exposed to the frontend through CORS.
 
-### Backend (primary)
+## Run it with Docker
 
-| Layer | Technology |
-|-------|------------|
-| Framework | Django 5.2 |
-| API | Django REST Framework 3.16 |
-| Auth | `djangorestframework-simplejwt` 5.5 (JWT access + rotating refresh, blacklisted on logout) |
-| Async | Celery 5.4 |
-| Broker / Result backend | Redis 5.x |
-| Cache | Django cache framework (Redis-ready) |
-| Database | SQLite (default; `db.sqlite3` — swap to PostgreSQL for production) |
-| Admin | `django-unfold` |
-| Forms / media | `django-crispy-forms` + `crispy-bootstrap5`, `Pillow` |
-| CORS | `django-cors-headers` |
-| Testing | Django test runner + `pytest`-style discovery, per-app `checks/` modules |
 
-### Frontend
-
-| Layer | Technology |
-|-------|------------|
-| UI | React 19 |
-| Language | TypeScript 5.9 |
-| Bundler | Vite 7 |
-| Routing | React Router 7 |
-| Styling | Tailwind CSS 4 (via `@tailwindcss/vite`) |
-| HTTP | Axios |
-| Charts | Recharts |
-| Dates | react-multi-date-picker |
-| Toasts / UI | Sonner, Headless UI, Lucide icons |
-| Tooling | ESLint 9 (flat config), PostCSS, `tsc` project references |
-
----
-
-## Documentation
-
-Detailed documentation lives next to each app:
-
-- **Backend (technical reference, architecture, API, tests):** [`backend/README.md`](./backend/README.md)
-- **Frontend (SPA structure, API client, stage gating):** [`frontend/README.md`](./frontend/README.md)
-
----
-
-## Setup (quick overview)
-
-Detailed instructions are in `backend/README.md` and `frontend/README.md`.
-
-```powershell
-# Backend (Django + Celery + Redis)
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-cd backend
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py createsuperuser   # uses mobile as the username
-python manage.py runserver         # http://localhost:8000
-
-# Optional Celery worker + beat (Redis required)
-celery -A config worker -l info
-celery -A config beat  -l info
-
-# Frontend (React + Vite)
-cd frontend
-npm install
-npm run dev                        # http://localhost:5173
+```bash
+git clone https://github.com/saba-sbe/Time-Tracker.git
+cd Time-Tracker
+cp .env.example .env     
+docker compose up --build
 ```
 
-> In development `CELERY_TASK_ALWAYS_EAGER = True`, so notification tasks run
-> inline if a Celery worker is not running. To use the real worker/beat, start
-> Redis and run the two `celery` commands above.
+Then open:
 
----
+| What | Address |
+|------|---------|
+| App | http://localhost:3000 |
+| API | http://localhost:8000/api/ |
+| Admin | http://localhost:8000/admin/ |
 
-## Future Improvements
 
-- **Production database** — swap SQLite for PostgreSQL (the models are already Postgres-ready).
-- **Externalized configuration** — move `SECRET_KEY`, `DATABASES`, `CACHES`, CORS and Redis URLs to environment variables (e.g. `django-environ`); they are currently in `config/settings/*.py`.
-- **Redis cache backend** — set `CACHES` to Redis so SSE tokens and cache versions work across processes/replicas (currently the default local-memory cache).
-- **Dockerization** — add a `Dockerfile` and `docker-compose.yml` (web + worker + beat + redis).
-- **CI/CD** — add GitHub Actions for backend tests, lint and type checks.
-- **API documentation** — enable `drf-spectacular` for OpenAPI/Swagger.
-- **Notification delivery for time tracking events** — currently only workspace-membership, client/tag/project create/delete emit notifications.
-- **Test coverage** — expand the per-app `checks/` suites and add frontend unit tests (Vitest + Testing Library).
-- **Persian localization** — `src/locales/fa.ts` is referenced by `frontend/README.md` but not present in the repo.
+## Known limitations
 
----
+- The SSE stream checks the database every 2 seconds for about 25 seconds, then the browser reconnects. Redis pub/sub would push events instantly and use fewer resources.
+- In Docker, Django serves uploaded files itself. This is fine for a demo; production should use object storage (S3) or nginx.
+- There is no hosted demo. The project runs locally with Docker.
 
-## License
+## Tech stack
 
-No license file is present in the repository. All rights are reserved by default.
-Add a `LICENSE` file (e.g. MIT) before publishing.
+Python 3.12, Django 5.2, Django REST Framework, SimpleJWT, PostgreSQL 16, Redis, Celery, gunicorn, pytest, Docker Compose.
+Frontend: React, TypeScript, Vite, nginx.
+
+## Credits
+
+The frontend comes from the [Qlockify](https://git.amiirkhl.ir/Qlockify/qlockify-frontend-deployment) project. Its original description is in [`frontend/README.md`](frontend/README.md). I only changed small things (build setup and the feature-stage default) so it works with my backend.

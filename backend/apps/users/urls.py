@@ -6,7 +6,7 @@ from django.urls import path
 from .views import RegisterView, ProfileUpdateView
 
 
-app_name = "users"
+app_name = "accounts"
 
 
 urlpatterns = [

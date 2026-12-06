@@ -1,17 +1,10 @@
 from rest_framework import serializers
 
 from apps.users.api.serializers import UserSerializer
+from apps.users.models import User
 from apps.workspaces.models import Workspace, WorkspaceMembership
 from apps.workspaces.permissions import get_workspace_role
-
-
-class AbsoluteImageField(serializers.ImageField):
-    def to_representation(self, value):
-        if not value:
-            return None
-        url = value.url
-        request = self.context.get("request")
-        return request.build_absolute_uri(url) if request else url
+from core.serializers import AbsoluteImageField
 
 
 class WorkspaceSerializer(serializers.ModelSerializer):
@@ -25,14 +18,22 @@ class WorkspaceSerializer(serializers.ModelSerializer):
 
     def get_my_role(self, obj):
         request = self.context.get("request")
-        return get_workspace_role(request.user, obj) if request else None
+        if not request:
+            return None
+        if obj.owner_id == request.user.id:
+            return "owner"
+        prefetched = getattr(obj, "my_memberships", None)
+        if prefetched is not None:
+            return prefetched[0].role if prefetched else None
+        return get_workspace_role(request.user, obj)
 
     def validate_name(self, value):
         request = self.context.get("request")
-        owner = getattr(request, "user", None)
-        if not owner or not owner.is_authenticated:
+        user = getattr(request, "user", None)
+        if not user or not user.is_authenticated:
             return value
 
+        owner = self.instance.owner if self.instance else user
         queryset = Workspace.objects.filter(owner=owner, name__iexact=value.strip())
         if self.instance:
             queryset = queryset.exclude(pk=self.instance.pk)
@@ -43,7 +44,7 @@ class WorkspaceSerializer(serializers.ModelSerializer):
 
 class WorkspaceMembershipSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
-    user_id = serializers.PrimaryKeyRelatedField(source="user", queryset=WorkspaceMembership._meta.get_field("user").remote_field.model.objects.all(), write_only=True)
+    user_id = serializers.PrimaryKeyRelatedField(source="user", queryset=User.objects.filter(is_active=True), write_only=True)
 
     class Meta:
         model = WorkspaceMembership
@@ -61,6 +62,8 @@ class WorkspaceMembershipSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         workspace = attrs.get("workspace") or (self.instance.workspace if self.instance else None)
         user = attrs.get("user") or (self.instance.user if self.instance else None)
+        if self.instance and (workspace != self.instance.workspace or user != self.instance.user):
+            raise serializers.ValidationError("A membership cannot be moved to another workspace or user.")
         if workspace and user:
             queryset = WorkspaceMembership.objects.filter(workspace=workspace, user=user)
             if self.instance:

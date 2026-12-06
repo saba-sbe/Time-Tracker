@@ -21,10 +21,10 @@
           <a href="{% url 'workspaces:status' %}">Status</a>
              {% if user.is_authenticated %}
                  <a href="{% url 'workspaces:dashboard' %}">Dashboard</a>
-                <a href="{% url 'users:profile' %}">Profile</a>
+                <a href="{% url 'accounts:profile' %}">Profile</a>
 
                 <form method="post"
-                      action="{% url 'users:logout' %}"
+                      action="{% url 'accounts:logout' %}"
                       class="nav-logout-form">
                     {% csrf_token %}
                     <button type="submit" class="nav-link-button">
@@ -32,8 +32,8 @@
                     </button>
                 </form>
              {% else %}
-                <a href="{% url 'users:login' %}">Login</a>
-                <a href="{% url 'users:register' %}">Register</a>
+                <a href="{% url 'accounts:login' %}">Login</a>
+                <a href="{% url 'accounts:register' %}">Register</a>
              {% endif %}
         </nav>
       </div>

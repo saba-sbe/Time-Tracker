@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models.aggregates import Count
+from django.db.models import Count, Q
 from django.urls import reverse_lazy
 from django.views.generic import TemplateView, FormView
 
@@ -52,9 +52,13 @@ class DashboardPreviewView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        workspaces = (
-            Workspace.objects.visible_to(self.request.user)
-            .annotate(member_count=Count("memberships"))
+        workspaces = Workspace.objects.filter(
+            pk__in=Workspace.objects.visible_to(self.request.user).values("pk")
+        ).annotate(
+            member_count=Count(
+                "memberships",
+                filter=Q(memberships__is_active=True, memberships__is_deleted=False),
+            )
         )
 
         entries = (

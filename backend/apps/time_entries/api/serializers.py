@@ -1,3 +1,4 @@
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -46,7 +47,7 @@ class TimeEntrySerializer(serializers.ModelSerializer):
         return {
             "id": str(obj.project_id),
             "name": obj.project.name,
-            "is_deleted": False,
+            "is_deleted": obj.project.is_deleted,
             "client_name": obj.project.client.name if obj.project.client else None,
         }
 
@@ -58,9 +59,27 @@ class TimeEntrySerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         tags = validated_data.pop("tags", [])
-        entry = TimeEntry.objects.create(user=self.context["request"].user, **validated_data)
-        entry.tags.set(tags)
+        try:
+            with transaction.atomic():
+                entry = TimeEntry.objects.create(user=self.context["request"].user, **validated_data)
+                entry.tags.set(tags)
+        except IntegrityError:
+            raise self.running_entry_error()
         return entry
+
+    def update(self, instance, validated_data):
+        try:
+            with transaction.atomic():
+                return super().update(instance, validated_data)
+        except IntegrityError:
+            raise self.running_entry_error()
+
+    @staticmethod
+    def running_entry_error():
+       
+        return serializers.ValidationError({
+            "end_time": "You already have a running time entry in this workspace."
+        })
 
     def validate(self, attrs):
         instance = getattr(self, "instance", None)

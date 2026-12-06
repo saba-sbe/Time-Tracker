@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { AlertTriangle, Clock3 } from "lucide-react"
 import { Button } from "../components/ui/button"
@@ -41,16 +41,11 @@ export default function RateLimitPage() {
 
   const localizedDigits = (value: string) => (isRtl ? toPersianDigits(value) : value)
 
-  const countdown = useMemo(() => {
-    const minutes = Math.floor(remainingSeconds / 60)
-    const seconds = remainingSeconds % 60
-    const base =
-      minutes > 0
-        ? `${minutes}:${seconds.toString().padStart(2, "0")}`
-        : `${seconds}s`
-
-    return localizedDigits(base)
-  }, [isRtl, remainingSeconds])
+  const minutes = Math.floor(remainingSeconds / 60)
+  const seconds = remainingSeconds % 60
+  const countdown = localizedDigits(
+    minutes > 0 ? `${minutes}:${seconds.toString().padStart(2, "0")}` : `${seconds}s`
+  )
 
   const handleContinue = () => {
     clearRateLimitLock()

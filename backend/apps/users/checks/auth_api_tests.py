@@ -1,33 +1,20 @@
 import io
 
-
-
-from django.core.cache import cache
-
 from django.contrib.auth import get_user_model
-
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-
 from django.urls import reverse
-
-
-
+from PIL import Image
 from rest_framework import status
-
 from rest_framework.test import APITestCase
-
-
-
 from rest_framework_simplejwt.tokens import RefreshToken
 
 User = get_user_model()
 
 def make_test_image():
-    return SimpleUploadedFile(
-        "test.png",
-        b"\x89PNG\r\n\x1a\n" + b"\x00" * 100,
-        content_type="image/png",
-    )
+    buffer = io.BytesIO()
+    Image.new("RGB", (4, 4), "red").save(buffer, format="PNG")
+    return SimpleUploadedFile("test.png", buffer.getvalue(), content_type="image/png")
 
 class AuthAPITestCase(APITestCase):
     def setUp(self):
@@ -51,7 +38,7 @@ class RegisterTests(AuthAPITestCase):
             url,
             {
                 "mobile": "09121111111",
-                "password": "password123",
+                "password": "Sunny-Day-4821",
                 "first_name": "Sara",
             },
             format="json",
@@ -74,7 +61,7 @@ class RegisterTests(AuthAPITestCase):
             url,
             {
                 "mobile": self.user.mobile,
-                "password": "password123",
+                "password": "Sunny-Day-4821",
             },
             format="json",
         )
@@ -84,25 +71,19 @@ class RegisterTests(AuthAPITestCase):
         )
         self.assertIn("mobile", response.data)
 
-
-
     def test_register_duplicate_email(self):
 
         User.objects.create_user(
 
             mobile="09122222222",
 
-            password="password123",
+            password="Sunny-Day-4821",
 
             email="dup@example.com",
 
         )
 
-
-
         url = reverse("users:register")
-
-
 
         response = self.client.post(
 
@@ -112,7 +93,7 @@ class RegisterTests(AuthAPITestCase):
 
                 "mobile": "09123333333",
 
-                "password": "password123",
+                "password": "Sunny-Day-4821",
 
                 "email": "dup@example.com",
 
@@ -122,8 +103,6 @@ class RegisterTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.status_code,
@@ -132,17 +111,11 @@ class RegisterTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertIn("email", response.data)
-
-
 
     def test_register_short_password(self):
 
         url = reverse("users:register")
-
-
 
         response = self.client.post(
 
@@ -160,8 +133,6 @@ class RegisterTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.status_code,
@@ -170,17 +141,11 @@ class RegisterTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertIn("password", response.data)
-
-
 
     def test_register_with_email(self):
 
         url = reverse("users:register")
-
-
 
         response = self.client.post(
 
@@ -190,7 +155,7 @@ class RegisterTests(AuthAPITestCase):
 
                 "mobile": "09124444444",
 
-                "password": "password123",
+                "password": "Sunny-Day-4821",
 
                 "email": "newuser@example.com",
 
@@ -200,8 +165,6 @@ class RegisterTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.status_code,
@@ -210,25 +173,15 @@ class RegisterTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertIn("access", response.data)
 
         self.assertIn("refresh", response.data)
 
-
-
-
-
 class LoginTests(AuthAPITestCase):
-
-
 
     def test_login_success(self):
 
         url = reverse("users:login")
-
-
 
         response = self.client.post(
 
@@ -246,8 +199,6 @@ class LoginTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.status_code,
@@ -256,19 +207,13 @@ class LoginTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertIn("access", response.data)
 
         self.assertIn("refresh", response.data)
 
-
-
     def test_login_invalid_credentials(self):
 
         url = reverse("users:login")
-
-
 
         response = self.client.post(
 
@@ -286,8 +231,6 @@ class LoginTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.status_code,
@@ -296,27 +239,15 @@ class LoginTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertIn("non_field_errors", response.data)
 
-
-
-
-
 class RefreshTests(AuthAPITestCase):
-
-
 
     def test_refresh_token(self):
 
         url = reverse("users:refresh")
 
-
-
         refresh = RefreshToken.for_user(self.user)
-
-
 
         response = self.client.post(
 
@@ -327,8 +258,6 @@ class RefreshTests(AuthAPITestCase):
             format="json",
 
         )
-
-
 
         self.assertEqual(
 
@@ -338,31 +267,17 @@ class RefreshTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertIn("access", response.data)
 
-
-
-
-
 class LogoutTests(AuthAPITestCase):
-
-
 
     def test_logout_with_refresh_token(self):
 
         self.authenticate()
 
-
-
         url = reverse("users:logout")
 
-
-
         refresh = RefreshToken.for_user(self.user)
-
-
 
         response = self.client.post(
 
@@ -374,8 +289,6 @@ class LogoutTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.status_code,
@@ -383,22 +296,14 @@ class LogoutTests(AuthAPITestCase):
             status.HTTP_204_NO_CONTENT,
 
         )
-
-
 
     def test_logout_without_refresh_token(self):
 
         self.authenticate()
 
-
-
         url = reverse("users:logout")
 
-
-
         response = self.client.post(url, {}, format="json")
-
-
 
         self.assertEqual(
 
@@ -408,23 +313,13 @@ class LogoutTests(AuthAPITestCase):
 
         )
 
-
-
-
-
 class MeTests(AuthAPITestCase):
-
-
 
     def test_me_requires_authentication(self):
 
         url = reverse("users:me")
 
-
-
         response = self.client.get(url)
-
-
 
         self.assertEqual(
 
@@ -434,21 +329,13 @@ class MeTests(AuthAPITestCase):
 
         )
 
-
-
     def test_me_retrieve(self):
 
         self.authenticate()
 
-
-
         url = reverse("users:me")
 
-
-
         response = self.client.get(url)
-
-
 
         self.assertEqual(
 
@@ -458,8 +345,6 @@ class MeTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.data["mobile"],
@@ -468,17 +353,11 @@ class MeTests(AuthAPITestCase):
 
         )
 
-
-
     def test_profile_update(self):
 
         self.authenticate()
 
-
-
         url = reverse("users:me")
-
-
 
         response = self.client.patch(
 
@@ -494,8 +373,6 @@ class MeTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.status_code,
@@ -504,11 +381,7 @@ class MeTests(AuthAPITestCase):
 
         )
 
-
-
         self.user.refresh_from_db()
-
-
 
         self.assertEqual(
 
@@ -518,23 +391,13 @@ class MeTests(AuthAPITestCase):
 
         )
 
-
-
-
-
 class ProfilePictureTests(AuthAPITestCase):
-
-
 
     def test_upload_profile_picture(self):
 
         self.authenticate()
 
-
-
         url = reverse("users:profile-picture")
-
-
 
         response = self.client.post(
 
@@ -546,8 +409,6 @@ class ProfilePictureTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.status_code,
@@ -556,25 +417,15 @@ class ProfilePictureTests(AuthAPITestCase):
 
         )
 
-
-
         self.user.refresh_from_db()
 
-
-
         self.assertTrue(self.user.profile_picture)
-
-
 
     def test_upload_profile_picture_missing_file(self):
 
         self.authenticate()
 
-
-
         url = reverse("users:profile-picture")
-
-
 
         response = self.client.post(
 
@@ -586,8 +437,6 @@ class ProfilePictureTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.status_code,
@@ -596,31 +445,19 @@ class ProfilePictureTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertIn("profile_picture", response.data)
-
-
 
     def test_delete_profile_picture(self):
 
         self.authenticate()
 
-
-
         self.user.profile_picture = make_test_image()
 
         self.user.save()
 
-
-
         url = reverse("users:profile-picture")
 
-
-
         response = self.client.delete(url)
-
-
 
         self.assertEqual(
 
@@ -630,31 +467,17 @@ class ProfilePictureTests(AuthAPITestCase):
 
         )
 
-
-
         self.user.refresh_from_db()
-
-
 
         self.assertFalse(self.user.profile_picture)
 
-
-
-
-
 class PasswordChangeTests(AuthAPITestCase):
-
-
 
     def test_password_change_success(self):
 
         self.authenticate()
 
-
-
         url = reverse("users:password-change")
-
-
 
         response = self.client.patch(
 
@@ -672,8 +495,6 @@ class PasswordChangeTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.status_code,
@@ -682,17 +503,11 @@ class PasswordChangeTests(AuthAPITestCase):
 
         )
 
-
-
     def test_password_change_wrong_old_password(self):
 
         self.authenticate()
 
-
-
         url = reverse("users:password-change")
-
-
 
         response = self.client.patch(
 
@@ -710,8 +525,6 @@ class PasswordChangeTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.status_code,
@@ -720,27 +533,15 @@ class PasswordChangeTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertIn("old_password", response.data)
 
-
-
-
-
 class SearchTests(AuthAPITestCase):
-
-
 
     def test_search_by_mobile(self):
 
         self.authenticate()
 
-
-
         url = reverse("users:search")
-
-
 
         response = self.client.get(
 
@@ -754,8 +555,6 @@ class SearchTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertEqual(
 
             response.status_code,
@@ -763,8 +562,6 @@ class SearchTests(AuthAPITestCase):
             status.HTTP_200_OK,
 
         )
-
-
 
         self.assertEqual(
 
@@ -774,21 +571,13 @@ class SearchTests(AuthAPITestCase):
 
         )
 
-
-
     def test_search_without_mobile_param(self):
 
         self.authenticate()
 
-
-
         url = reverse("users:search")
 
-
-
         response = self.client.get(url)
-
-
 
         self.assertEqual(
 
@@ -798,21 +587,13 @@ class SearchTests(AuthAPITestCase):
 
         )
 
-
-
         self.assertIn("mobile", response.data)
-
-
 
     def test_search_user_not_found(self):
 
         self.authenticate()
 
-
-
         url = reverse("users:search")
-
-
 
         response = self.client.get(
 
@@ -821,8 +602,6 @@ class SearchTests(AuthAPITestCase):
             {"mobile": "09999999999"},
 
         )
-
-
 
         self.assertEqual(
 
